@@ -33,6 +33,7 @@ pub struct App {
     pub action: ActionHandler,
     pub config: Config,
     pub network_manager: NetworkManager,
+    _monitor: nmrs::MonitorHandle,
     pub should_quit: bool,
 
     // Data
@@ -43,6 +44,8 @@ pub struct App {
 
     // Timers
     pub scan: Timer,
+    pub reloading: bool,
+    pub reload_pending: bool,
 
     pub known_networks: StatefulList<Network>,
     pub available_networks: StatefulList<Network>,
@@ -53,15 +56,21 @@ impl App {
     pub async fn new(config: Config) -> Result<Self> {
         let action = ActionHandler::new();
         let network_manager = NetworkManager::new().await?;
+        let _monitor = network_manager
+            .update_network_on_changes(action.sender())
+            .await?;
 
         let device_list = network_manager.get_devices().await?;
         let (known_networks_list, available_networks_list) =
             network_manager.networks_list().await?;
 
+        action.send(Action::Refresh);
+
         Ok(Self {
             action,
             config,
             network_manager,
+            _monitor,
             should_quit: false,
 
             // Data
@@ -71,7 +80,9 @@ impl App {
             toasts: Vec::new(),
 
             // Timers
-            scan: Timer::new(Duration::from_secs(3), Action::Refresh, true),
+            scan: Timer::new(Duration::from_secs(10), Action::Refresh, true),
+            reloading: false,
+            reload_pending: false,
 
             known_networks: StatefulList::new(known_networks_list),
             available_networks: StatefulList::new(available_networks_list),

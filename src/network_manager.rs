@@ -1,11 +1,15 @@
 use std::{cmp::Reverse, time::Duration};
 
-use anyhow::Context;
 use nmrs::{
     AirplaneModeState, ConnectionError, Network, NetworkInfo, RadioState, SavedConnection,
     SettingsPatch, WifiDevice, WifiSecurity,
 };
-use tokio::time::{self, timeout};
+use tokio::{
+    sync::mpsc::UnboundedSender,
+    time::{self, timeout},
+};
+
+use crate::action::Action;
 
 #[derive(Clone)]
 pub struct NetworkManager {
@@ -33,20 +37,25 @@ impl NetworkManager {
 
     // Scanning & Discovery
 
-    pub async fn scan_networks(&self) -> anyhow::Result<Vec<Network>> {
-        self.nmrs
-            .scan_networks(None)
-            .await
-            .context("Failed to trigger WiFi scan via NetworkManager")?;
+    pub async fn scan_networks(&self) {
+        if let Err(e) = self.nmrs.scan_networks(None).await {
+            debug!("Failed to trigger WiFi scan via NetworkManager: {e}");
+        }
+    }
 
-        let mut networks = self.nmrs.list_networks(None).await?;
-        networks.sort_by_key(|b| Reverse(b.strength));
-        Ok(networks)
+    pub async fn update_network_on_changes(
+        &self,
+        tx: UnboundedSender<Action>,
+    ) -> Result<nmrs::MonitorHandle, ConnectionError> {
+        self.nmrs
+            .monitor_network_changes(move || _ = tx.send(Action::Reload))
+            .await
     }
 
     pub async fn networks_list(&self) -> Result<(Vec<Network>, Vec<Network>), ConnectionError> {
-        let scan_list = self.scan_networks().await.unwrap_or_default();
-        Ok(scan_list.into_iter().partition(|net| net.known))
+        let mut networks = self.nmrs.list_networks(None).await?;
+        networks.sort_by_key(|b| Reverse(b.strength));
+        Ok(networks.into_iter().partition(|net| net.known))
     }
 
     pub async fn get_devices(&self) -> Result<Vec<WifiDevice>, ConnectionError> {

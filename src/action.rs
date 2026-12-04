@@ -1,6 +1,6 @@
 use std::{borrow::Cow, mem, time::Duration};
 
-use nmrs::{ConnectionError, Network, SettingsPatch, WifiDevice, WifiSecurity};
+use nmrs::{ConnectionError, Network, NetworkInfo, SettingsPatch, WifiDevice, WifiSecurity};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 
 use crate::{
@@ -15,12 +15,15 @@ use crate::{
 pub enum Action {
     Quit,
     Tick(Duration),
+    // scan & update list
     Refresh,
+    // non-scanning update list
+    Reload,
     SetFocus(Focus),
     SetStatus(Status),
 
     // Network Commands
-    NetworkScanResult(Box<NetworkScanResult>),
+    NetworkScanResult(Box<Result<NetworkScanResult, &'static str>>),
     Connect(Box<ConnectRequest>),
     Forget { ssid: String },
     ToggleAutoconnect { ssid: String },
@@ -39,6 +42,8 @@ pub struct NetworkScanResult {
     pub known: Vec<Network>,
     pub available: Vec<Network>,
     pub devices: Vec<WifiDevice>,
+    pub current_network: Option<Network>,
+    pub current_network_info: Option<NetworkInfo>,
 }
 
 #[derive(Debug, Clone)]
@@ -95,9 +100,10 @@ impl ActionHandler {
                 }
 
                 // Network Commands
-                Action::Refresh => Self::spawn_refresh(app),
+                Action::Refresh => Self::spawn_fetch(app, true),
+                Action::Reload => Self::spawn_fetch(app, false),
                 Action::NetworkScanResult(box_data) => {
-                    Self::apply_scan_result(app, *box_data).await;
+                    Self::apply_scan_result(app, *box_data);
                 }
                 Action::Connect(box_data) => Self::spawn_connect(app, *box_data),
                 Action::Forget { ssid } => Self::spawn_forget(app, ssid),
@@ -172,51 +178,79 @@ impl ActionHandler {
         app.last_focus = mem::replace(&mut app.focus, new_focus);
     }
 
-    async fn apply_scan_result(app: &mut App, scan_result: NetworkScanResult) {
-        app.network_manager.current_network = app.network_manager.current_network().await;
-        app.network_manager.current_network_info =
-            if let Some(network) = &app.network_manager.current_network {
-                match app.network_manager.show_details(network).await {
-                    Ok(conn_info) => Some(conn_info),
-                    Err(_) => {
-                        app.action
-                            .send(Action::toast_err("Failed to get current network info!"));
-                        None
-                    }
-                }
-            } else {
-                None
-            };
+    fn apply_scan_result(app: &mut App, result: Result<NetworkScanResult, &'static str>) {
+        app.reloading = false;
 
-        app.known_networks.set_items(scan_result.known);
-        app.available_networks.set_items(scan_result.available);
-        app.devices.set_items(scan_result.devices);
+        match result {
+            Ok(scan_result) => {
+                app.network_manager.current_network = scan_result.current_network;
+                app.network_manager.current_network_info = scan_result.current_network_info;
+                app.known_networks.set_items(scan_result.known);
+                app.available_networks.set_items(scan_result.available);
+                app.devices.set_items(scan_result.devices);
+            }
+            Err(msg) => app.action.send(Action::toast_err(msg)),
+        }
+
+        if mem::take(&mut app.reload_pending) {
+            app.action.send(Action::Reload);
+        }
     }
 
     // Background Network Tasks
 
-    fn spawn_refresh(app: &App) {
+    fn spawn_fetch(app: &mut App, scan: bool) {
         if !app.scan.enabled {
             return;
         }
+        if app.reloading {
+            app.reload_pending = true;
+            if scan {
+                let network_manager = app.network_manager.clone();
+                tokio::spawn(async move { network_manager.scan_networks().await });
+            }
+            return;
+        }
+        app.reloading = true;
         let action_tx = app.action.sender();
         let network_manager = app.network_manager.clone();
         tokio::spawn(async move {
-            match tokio::try_join!(
+            if scan {
+                network_manager.scan_networks().await;
+            }
+            let result = match tokio::try_join!(
                 network_manager.networks_list(),
                 network_manager.get_devices()
             ) {
                 Ok(((known, available), devices)) => {
-                    _ = action_tx.send(Action::NetworkScanResult(Box::new(NetworkScanResult {
+                    let current_network = network_manager.current_network().await;
+                    let current_network_info = if let Some(network) = &current_network {
+                        match network_manager.show_details(network).await {
+                            Ok(conn_info) => Some(conn_info),
+                            Err(_) => {
+                                _ = action_tx
+                                    .send(Action::toast_err("Failed to get current network info!"));
+                                None
+                            }
+                        }
+                    } else {
+                        None
+                    };
+                    Ok(NetworkScanResult {
                         known,
                         available,
                         devices,
-                    })));
+                        current_network,
+                        current_network_info,
+                    })
                 }
-                Err(_) => {
-                    _ = action_tx.send(Action::toast_err("Refresh failed!"));
-                }
-            }
+                Err(_) => Err(if scan {
+                    "Refresh failed!"
+                } else {
+                    "Reload failed!"
+                }),
+            };
+            _ = action_tx.send(Action::NetworkScanResult(Box::new(result)));
         });
     }
 
