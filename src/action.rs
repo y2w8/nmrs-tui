@@ -29,7 +29,7 @@ pub enum Action {
     ToggleAutoconnect { ssid: String },
     ToggleAirplaneMode,
     TogglePower,
-    Disconnect,
+    Disconnect(Option<String>), // Interface
 
     // UI
     NextItem(Tabs),
@@ -110,7 +110,7 @@ impl ActionHandler {
                 Action::ToggleAutoconnect { ssid } => Self::spawn_toggle_autoconnect(app, ssid),
                 Action::ToggleAirplaneMode => Self::spawn_toggle_airplane(app),
                 Action::TogglePower => Self::spawn_toggle_power(app),
-                Action::Disconnect => Self::spawn_disconnect(app),
+                Action::Disconnect(interface) => Self::spawn_disconnect(app, interface),
 
                 // UI
                 Action::NextItem(tab) => match tab {
@@ -391,11 +391,11 @@ impl ActionHandler {
         });
     }
 
-    fn spawn_disconnect(app: &App) {
+    fn spawn_disconnect(app: &App, interface: Option<String>) {
         let network_manager = app.network_manager.clone();
         let action_tx = app.action.sender();
         tokio::spawn(async move {
-            let toast = match network_manager.disconnect().await {
+            let toast = match network_manager.disconnect(interface.as_deref()).await {
                 Ok(_) => Action::toast_ok("Disconnected!"),
                 Err(_) => Action::toast_err("Disconnect failed!"),
             };

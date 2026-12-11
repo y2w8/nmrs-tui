@@ -85,12 +85,6 @@ impl Tabs {
                             None => ("Unknown".to_string(), "󰤮"),
                         };
 
-                        let connected = app
-                            .network_manager
-                            .current_network
-                            .as_ref()
-                            .is_some_and(|current| current.ssid == net.ssid);
-
                         let cells: Vec<Line> = config
                             .header
                             .columns
@@ -99,7 +93,7 @@ impl Tabs {
                                 NetworkColumnKind::Name => Line::from(net.ssid.as_str()),
                                 NetworkColumnKind::Security => Line::from(security),
                                 NetworkColumnKind::State => {
-                                    Line::from(if connected { "Connected" } else { "-" })
+                                    Line::from(if net.is_active { "Connected" } else { "-" })
                                 }
                                 NetworkColumnKind::Signal => {
                                     Line::from(format!("{}% {}", strength, bars))

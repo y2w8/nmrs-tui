@@ -44,18 +44,12 @@ pub fn handle(app: &mut App, key: KeyEvent, tab: Tabs) {
         KeyCode::Enter | KeyCode::Char(' ') => match tab {
             Tabs::KnownNetworks => {
                 if let Some(Selected::Network(net)) = app.selected() {
-                    let is_connected = app
-                        .network_manager
-                        .current_network
-                        .as_ref()
-                        .is_some_and(|current| current.ssid == net.ssid);
-
-                    if is_connected {
-                        app.action.send(Action::Disconnect);
+                    if net.is_active {
+                        app.action.send(Action::Disconnect((!net.device.is_empty()).then_some(net.device)));
                     } else {
                         app.action.send(Action::Connect(Box::new(ConnectRequest {
                             ssid: net.ssid,
-                            interface: None,
+                            interface: (!net.device.is_empty()).then_some(net.device),
                             credentials: WifiSecurity::Open,
                         })));
                     }

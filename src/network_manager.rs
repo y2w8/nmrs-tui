@@ -85,8 +85,8 @@ impl NetworkManager {
         .await
     }
 
-    pub async fn disconnect(&self) -> Result<(), ConnectionError> {
-        self.nmrs.disconnect(None).await
+    pub async fn disconnect(&self, interface: Option<&str>) -> Result<(), ConnectionError> {
+        self.nmrs.disconnect(interface).await
     }
 
     pub async fn forget(&self, ssid: &str) -> Result<(), ConnectionError> {

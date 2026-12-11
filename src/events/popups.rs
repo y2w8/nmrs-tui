@@ -18,7 +18,7 @@ pub fn handle(app: &mut App, key: KeyEvent) {
             KeyCode::Enter => {
                 app.action.send(Action::Connect(Box::new(ConnectRequest {
                     ssid: network.ssid.clone(),
-                    interface: None,
+                    interface: (!network.device.is_empty()).then(|| network.device.clone()),
                     credentials: WifiSecurity::WpaPsk {
                         psk: input.value.clone(),
                     },
