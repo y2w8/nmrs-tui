@@ -1,6 +1,6 @@
 use anyhow::Result;
 use log::{LevelFilter, logger};
-use simplelog::{CombinedLogger, Config, WriteLogger};
+use simplelog::{CombinedLogger, ConfigBuilder, WriteLogger};
 use std::fs::File;
 use std::panic;
 use std::path::PathBuf;
@@ -32,8 +32,13 @@ pub fn init() -> Result<()> {
     };
     let log_path = get_log_path();
     let log_file = File::create(&log_path).expect("Failed to create log file.");
+    let config = ConfigBuilder::new()
+        .set_location_level(LevelFilter::Off)
+        .set_thread_level(LevelFilter::Off)
+        .add_filter_allow_str("nmrs_tui")
+        .build();
 
-    CombinedLogger::init(vec![WriteLogger::new(level, Config::default(), log_file)]).unwrap();
+    CombinedLogger::init(vec![WriteLogger::new(level, config, log_file)]).unwrap();
 
     info!("Logger initialized successfully at {:?}", log_path);
     Ok(())
