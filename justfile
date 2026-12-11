@@ -24,6 +24,9 @@ debug-virtual level="debug" $argument="":
 check:
   cargo check
 
+test:
+  cargo test --all-targets --all-features
+
 package:
   cargo package
 
@@ -34,9 +37,12 @@ release level="patch":
   cargo release {{level}} --execute
 
 fmt:
-    cargo fmt --all
+  cargo fmt --all
+
+fmt-check:
+  cargo fmt --all -- --check
 
 lint:
-    cargo clippy --all-targets --all-features -- -D warnings
+  cargo clippy --all-targets --all-features -- -D warnings
 
-ci: fmt lint
+ci: fmt-check lint test
