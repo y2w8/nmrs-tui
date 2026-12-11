@@ -4,9 +4,22 @@ build mode="":
 run:
   cargo run
 
-debug $argument="":
-  @NMRS_LOG=trace cargo run -- $argument
+debug level="debug" $argument="":
+  @NMRS_LOG={{level}} cargo run -- $argument
   @bat ~/.cache/nmrs-tui/nmrs-tui.log
+
+# Start virtual Wi-Fi test networks standalone (Ctrl+C cleans up)
+virtual-wifi action="run":
+  sudo ./scripts/virtual-wifi.sh {{action}}
+
+# Run debug TUI with virtual Wi-Fi test networks (Open, WPA2, WPA3, EAP, Captive Portal)
+debug-virtual level="debug" $argument="":
+  #!/usr/bin/env bash
+  set -euo pipefail
+  trap 'sudo ./scripts/virtual-wifi.sh stop' EXIT
+  sudo ./scripts/virtual-wifi.sh start
+  NMRS_LOG={{level}} cargo run -- $argument || true
+  bat ~/.cache/nmrs-tui/nmrs-tui.log
 
 check:
   cargo check
