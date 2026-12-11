@@ -162,6 +162,10 @@ Config(
             width: 60,
             height: 7,
         ),
+        eap_popup: PopupConfig(
+            width: 60,
+            height: 24,
+        ),
         toast: ToastConfig(
             normal: UrgencyConfig(
                 default_title: "Normal",

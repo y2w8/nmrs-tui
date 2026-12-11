@@ -1,7 +1,8 @@
+use std::time::Duration;
 
 use nmrs::{
-    AirplaneModeState, ConnectionError, Network, NetworkInfo, RadioState, SavedConnection,
-    SettingsPatch, WifiDevice, WifiSecurity,
+    AirplaneModeState, ConnectionError, ConnectivityReport, ConnectivityState, Network,
+    NetworkInfo, RadioState, SavedConnection, SettingsPatch, WifiDevice, WifiSecurity,
 };
 use tokio::{
     sync::mpsc::UnboundedSender,
@@ -66,8 +67,22 @@ impl NetworkManager {
         self.nmrs.current_network().await.ok()?
     }
 
+    pub async fn check_connectivity(&self) -> Result<ConnectivityState, ConnectionError> {
+        let connectivity = self.nmrs.check_connectivity().await;
+        debug!("Connectivity: {:#?}", connectivity);
+        connectivity
+    }
+
+    pub async fn connectivity_report(&self) -> Result<ConnectivityReport, ConnectionError> {
+        let report = self.nmrs.connectivity_report().await;
+        debug!("Connectivity Report: {:#?}", report);
+        report
+    }
+
     pub async fn show_details(&self, network: &Network) -> Result<NetworkInfo, ConnectionError> {
-        self.nmrs.show_details(network).await
+        let details = self.nmrs.show_details(network).await;
+        trace!("Network Details: {:#?}", details);
+        details
     }
 
     pub async fn connect(
@@ -85,10 +100,6 @@ impl NetworkManager {
 
     pub async fn disconnect(&self, interface: Option<&str>) -> Result<(), ConnectionError> {
         self.nmrs.disconnect(interface).await
-    }
-
-    pub async fn forget(&self, ssid: &str) -> Result<(), ConnectionError> {
-        self.nmrs.forget(ssid).await
     }
 
     // Saved Connections
@@ -113,6 +124,10 @@ impl NetworkManager {
         patch: SettingsPatch,
     ) -> Result<(), ConnectionError> {
         self.nmrs.update_saved_connection(uuid, patch).await
+    }
+
+    pub async fn forget(&self, ssid: &str) -> Result<(), ConnectionError> {
+        self.nmrs.forget(ssid).await
     }
 
     // Radio & Hardware State

@@ -17,6 +17,17 @@ use ratatui::{
 };
 use serde::{Deserialize, Serialize};
 
+pub fn security_label(net: &Network) -> &'static str {
+    match net.security_features.preferred_connect_type() {
+        ConnectType::Open => "Open",
+        ConnectType::Psk => "WPA/WPA2",
+        ConnectType::Sae => "WPA3",
+        ConnectType::Eap => "Enterprise",
+        ConnectType::Owe => "OWE",
+        _ => "Unknown",
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Tabs {
     KnownNetworks,

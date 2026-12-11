@@ -17,6 +17,11 @@ impl Input {
         }
     }
 
+    pub fn set(&mut self, value: String) {
+        self.cx = value.chars().count();
+        self.value = value;
+    }
+
     pub fn move_cursor_left(&mut self) {
         let cursor_moved_left = self.cx.saturating_sub(1);
         self.cx = self.clamp_cursor(cursor_moved_left);
@@ -31,6 +36,11 @@ impl Input {
         let index = self.byte_index();
         self.value.insert(index, new_char);
         self.move_cursor_right();
+    }
+
+    pub fn clear(&mut self) {
+        self.value.clear();
+        self.cx = 0;
     }
 
     // Returns the byte index based on the character position.

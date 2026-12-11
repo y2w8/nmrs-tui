@@ -269,6 +269,7 @@ impl ActionHandler {
     }
 
     fn spawn_connect(app: &App, conn_req: ConnectRequest) {
+        debug!("Connecting to: {:?}", conn_req);
         app.action
             .send(Action::SetStatus(Status::Connecting(conn_req.ssid.clone())));
 
@@ -279,32 +280,62 @@ impl ActionHandler {
                 .connect(&conn_req.ssid, conn_req.interface, conn_req.credentials)
                 .await
             {
-                Ok(Ok(_)) => Action::toast_ok("Connected!"),
-                Ok(Err(ConnectionError::NotFound)) => {
-                    Action::toast_err("Network not visible — is it in range?")
+                Ok(Ok(_)) => {
+                    _ = action_tx.send(Action::SetStatus(Status::None));
+                    _ = action_tx.send(Action::Refresh);
+
+                    _ = network_manager.check_connectivity().await; // Update connectivity info
+                    match network_manager.connectivity_report().await {
+                        Ok(report) if report.state.is_captive() => {
+                            let probe_url = report
+                                .captive_portal_url
+                                .or(report.check_uri)
+                                .unwrap_or_else(|| "http://neverssl.com".into());
+                            let url = resolve_portal_redirect(&probe_url)
+                                .await
+                                .unwrap_or(probe_url);
+                            // Open the portal automatically in the default browser
+                            let _ = std::process::Command::new("xdg-open")
+                                .arg(&url)
+                                .stdin(std::process::Stdio::null())
+                                .stdout(std::process::Stdio::null())
+                                .stderr(std::process::Stdio::null())
+                                .spawn();
+                            Action::toast(
+                                Some("Captive Portal".into()),
+                                format!("Sign in required: {url}"),
+                                Urgency::Warning,
+                                Some(8.0),
+                            )
+                        }
+                        _ => Action::toast_ok("Connected!"),
+                    }
                 }
-                Ok(Err(ConnectionError::AuthFailed)) => {
-                    _ = action_tx.send(Action::Forget {
-                        ssid: conn_req.ssid,
-                    });
-                    Action::toast_err("Wrong password!")
+                Ok(Err(err)) => {
+                    let msg = match err {
+                        ConnectionError::NotFound => "Network not visible — is it in range?",
+                        ConnectionError::AuthFailed => {
+                            _ = action_tx.send(Action::Forget {
+                                ssid: conn_req.ssid,
+                            });
+                            "Wrong password!"
+                        }
+                        ConnectionError::Timeout => "Connection timed out!",
+                        ConnectionError::DhcpFailed => "Failed to get an IP address",
+                        _ => "Connection failed!",
+                    };
+                    debug!("{msg}");
+                    Action::toast_err(msg)
                 }
-                Ok(Err(ConnectionError::Timeout)) => {
-                    Action::toast_err("Connection timed out — try increasing the timeout")
-                }
-                Ok(Err(ConnectionError::DhcpFailed)) => {
-                    Action::toast_err("Failed to get an IP address")
-                }
-                Ok(Err(_)) => Action::toast_err("Connection failed!"),
                 Err(_) => {
                     let msg = "Operation timed out!";
-                    error!("{}", msg);
+                    debug!("{msg}");
                     Action::toast_err(msg)
                 }
             };
+
             _ = action_tx.send(toast);
             _ = action_tx.send(Action::SetStatus(Status::None));
-            _ = action_tx.send(Action::Refresh);
         });
     }
 
@@ -351,6 +382,7 @@ impl ActionHandler {
                 Err(_) => Action::toast_err("Failed to update the saved connection!"),
             };
             _ = action_tx.send(toast);
+            _ = action_tx.send(Action::SetStatus(Status::None));
         });
     }
 
@@ -417,6 +449,68 @@ impl ActionHandler {
             _ = action_tx.send(Action::Refresh);
         });
     }
+}
+
+/// Follows a single plain-HTTP captive-portal redirect (without HTTPS upgrade)
+/// so browsers open the portal's actual login URL directly.
+async fn resolve_portal_redirect(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("http://")?;
+    let (host_port, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, "/"),
+    };
+    let addr = if host_port.contains(':') {
+        host_port.to_string()
+    } else {
+        format!("{host_port}:80")
+    };
+    let host = host_port.to_string();
+    let path = path.to_string();
+
+    let res = tokio::time::timeout(
+        Duration::from_secs(3),
+        tokio::task::spawn_blocking(move || -> Option<String> {
+            use std::io::{Read, Write};
+            let mut stream = std::net::TcpStream::connect(&addr).ok()?;
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+            let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+            write!(
+                stream,
+                "GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
+            )
+            .ok()?;
+
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).ok()?;
+            let head = String::from_utf8_lossy(&buf[..n]);
+            let mut lines = head.lines();
+            let status = lines.next()?;
+            let code = status.split_whitespace().nth(1)?;
+            if !code.starts_with('3') {
+                return None;
+            }
+            for line in lines {
+                if line.is_empty() {
+                    break;
+                }
+                if let Some((name, val)) = line.split_once(':')
+                    && name.eq_ignore_ascii_case("location")
+                {
+                    let loc = val.trim();
+                    if loc.starts_with("http://") || loc.starts_with("https://") {
+                        return Some(loc.to_string());
+                    }
+                    if loc.starts_with('/') {
+                        return Some(format!("http://{host}{loc}"));
+                    }
+                }
+            }
+            None
+        }),
+    )
+    .await;
+
+    res.ok()?.ok()?
 }
 
 impl Action {

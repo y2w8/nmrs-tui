@@ -7,7 +7,10 @@ use ratatui::{
 
 use crate::{
     app::Focus,
-    ui::{popup::Popups, tabs::Tabs},
+    ui::{
+        popup::{EapFields, Popups},
+        tabs::Tabs,
+    },
 };
 
 pub fn draw(f: &mut Frame, area: Rect, focus: &Focus) {
@@ -20,6 +23,12 @@ pub fn draw(f: &mut Frame, area: Rect, focus: &Focus) {
         }
         Focus::Tab(Tabs::Devices) => "r Scan | o Toggle Power | a Toggle Airplane | ⇄ Nav",
         Focus::Popup(Popups::Password(_, _)) => "↵  Apply | ⇄ Hide/Show password | 󱊷  Discard",
+        Focus::Popup(Popups::Enterprise(eap)) => match eap.active_field {
+            EapFields::Username => "↵  Next | 󱊷  Discard",
+            EapFields::Password => "↵  Next | ⇄ Hide/Show password | 󱊷  Prev",
+            EapFields::Method => "↵  Next | ←/→ Change | 󱊷  Prev",
+            EapFields::Phase2 => "↵  Apply | ←/→ Change | 󱊷  Prev",
+        },
     };
 
     f.render_widget(

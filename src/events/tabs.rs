@@ -1,10 +1,14 @@
 use crossterm::event::{KeyCode, KeyEvent};
-use nmrs::WifiSecurity;
+use nmrs::{ConnectType, WifiSecurity};
 
 use crate::{
     action::{Action, ConnectRequest},
     app::{App, Focus, Selected},
-    ui::{input::Input, popup::Popups, tabs::Tabs},
+    ui::{
+        input::Input,
+        popup::{Enterprise, Popups},
+        tabs::Tabs,
+    },
 };
 
 pub fn handle(app: &mut App, key: KeyEvent, tab: Tabs) {
@@ -45,7 +49,9 @@ pub fn handle(app: &mut App, key: KeyEvent, tab: Tabs) {
             Tabs::KnownNetworks => {
                 if let Some(Selected::Network(net)) = app.selected() {
                     if net.is_active {
-                        app.action.send(Action::Disconnect((!net.device.is_empty()).then_some(net.device)));
+                        app.action.send(Action::Disconnect(
+                            (!net.device.is_empty()).then_some(net.device),
+                        ));
                     } else {
                         app.action.send(Action::Connect(Box::new(ConnectRequest {
                             ssid: net.ssid,
@@ -56,10 +62,25 @@ pub fn handle(app: &mut App, key: KeyEvent, tab: Tabs) {
                 }
             }
             Tabs::AvailableNetworks => {
-                if let Some(Selected::Network(net)) = app.selected()
-                    && net.is_psk
-                {
-                    Popups::Password(Input::new(), Box::new(net)).open(&app.action);
+                if let Some(Selected::Network(net)) = app.selected() {
+                    match net.security_features.preferred_connect_type() {
+                        ConnectType::Psk | ConnectType::Sae => {
+                            Popups::Password(Input::new(), Box::new(net)).open(&app.action)
+                        }
+                        ConnectType::Eap => {
+                            Popups::Enterprise(Box::new(Enterprise::new(net))).open(&app.action)
+                        }
+                        ConnectType::Open | ConnectType::Owe => {
+                            app.action.send(Action::Connect(Box::new(ConnectRequest {
+                                ssid: net.ssid,
+                                interface: (!net.device.is_empty()).then_some(net.device),
+                                credentials: WifiSecurity::Open,
+                            })))
+                        }
+                        _ => app
+                            .action
+                            .send(Action::toast_err("Unsupported security type")),
+                    }
                 }
             }
             Tabs::Devices => {}

@@ -1,4 +1,6 @@
-use nmrs::Network;
+use std::slice::Iter;
+
+use nmrs::{EapMethod, EapOptions, Network, Phase2};
 use ratatui::{
     Frame,
     layout::{self, Alignment, Constraint, Layout, Rect},
@@ -22,6 +24,115 @@ use crate::{
 #[derive(Debug, Clone)]
 pub enum Popups {
     Password(Input, Box<Network>),
+    Enterprise(Box<Enterprise>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum EapFields {
+    Username,
+    Password,
+    Method,
+    Phase2,
+}
+
+impl EapFields {
+    pub fn iterator() -> Iter<'static, Self> {
+        [Self::Username, Self::Password, Self::Method, Self::Phase2].iter()
+    }
+
+    pub fn is_text(&self) -> bool {
+        matches!(self, Self::Username | Self::Password)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Enterprise {
+    pub network: Network,
+    pub input: Input,
+    pub username: String,
+    pub password: String,
+    pub method: EapMethod,
+    pub phase2: Phase2,
+    pub active_field: EapFields,
+}
+
+impl Enterprise {
+    pub fn new(network: Network) -> Self {
+        Self {
+            network,
+            input: Input {
+                hidden: false, // username starts visible
+                ..Input::new()
+            },
+            username: String::new(),
+            password: String::new(),
+            method: EapMethod::Peap,
+            phase2: Phase2::Mschapv2,
+            active_field: EapFields::Username,
+        }
+    }
+
+    pub fn next_field(&mut self) {
+        self.active_field = match self.active_field {
+            EapFields::Username => {
+                self.username = self.input.value.clone();
+                self.input.set(self.password.clone());
+                self.input.hidden = true;
+                EapFields::Password
+            }
+            EapFields::Password => {
+                self.password = self.input.value.clone();
+                self.input.clear();
+                self.input.hidden = false;
+                EapFields::Method
+            }
+            EapFields::Method => EapFields::Phase2,
+            EapFields::Phase2 => return error!("There is no next field"),
+        };
+    }
+
+    pub fn prev_field(&mut self) {
+        self.active_field = match self.active_field {
+            EapFields::Username => return error!("There is no previous field"),
+            EapFields::Password => {
+                self.password = self.input.value.clone();
+                self.input.set(self.username.clone());
+                self.input.hidden = false;
+                EapFields::Username
+            }
+            EapFields::Method => {
+                self.input.set(self.password.clone());
+                self.input.hidden = true;
+                EapFields::Password
+            }
+            EapFields::Phase2 => EapFields::Method,
+        };
+    }
+
+    pub fn toggle_option(&mut self) {
+        match self.active_field {
+            EapFields::Method => {
+                self.method = match self.method {
+                    EapMethod::Peap => EapMethod::Ttls,
+                    _ => EapMethod::Peap,
+                };
+            }
+            EapFields::Phase2 => {
+                self.phase2 = match self.phase2 {
+                    Phase2::Mschapv2 => Phase2::Pap,
+                    _ => Phase2::Mschapv2,
+                };
+            }
+            EapFields::Username | EapFields::Password => {}
+        }
+    }
+
+    pub fn options(&self) -> EapOptions {
+        EapOptions::new(&self.username, &self.password)
+            .with_method(self.method.clone())
+            .with_phase2(self.phase2.clone())
+            .with_system_ca_certs(true)
+    }
 }
 
 impl Popups {
@@ -48,58 +159,184 @@ impl Popups {
     pub fn draw(&self, f: &mut Frame, config: &Ui) {
         match self {
             Self::Password(input, network) => {
-                let rect = Popups::rect(f, &config.password_popup);
-
-                let block = Block::bordered()
-                    .border_style(Style::default().green().bold())
-                    .border_type(BorderType::Thick);
-
-                let title = Line::from(vec![
-                    Span::raw("Enter the password for "),
-                    Span::styled(&network.ssid, Style::new().bold()),
-                ])
-                .alignment(Alignment::Center);
-
-                let title_widget = Paragraph::new(title).block(block);
-                f.render_widget(title_widget, rect);
-
-                let input_area = Rect::new(rect.x + 1, rect.y + 3, rect.width.saturating_sub(2), 1);
-
-                let input_chunks = Layout::horizontal([
-                    Constraint::Min(0),    // Password input
-                    Constraint::Length(4), // eye icon
-                ])
-                .split(input_area);
-
-                let (mut password, icon): (String, &'static str) = if input.hidden {
-                    (input.value.chars().map(|_| '*').collect(), " 󰈉  ")
-                } else {
-                    (input.value.to_string(), " 󰈈   ")
-                };
-
-                // Horizontal scrolling when password is to long
-                let string_offset = password
-                    .len()
-                    .saturating_sub(input_chunks[0].width.saturating_sub(1) as usize);
-                if string_offset > 0 {
-                    password = password.split_at(string_offset).1.to_string();
-                }
-
-                let password_widget = Paragraph::new(password).style(Style::new().on_dark_gray());
-                f.render_widget(password_widget, input_chunks[0]);
-
-                let icon_widget = Paragraph::new(icon).style(Style::new().green());
-                f.render_widget(icon_widget, input_chunks[1]);
-
-                // Cursor position x
-                let cx = input_chunks[0].x + input.cx as u16;
-
-                // cx_max = position + width - 1 (so the cursor does overlap on eye icon)
-                let cx_max = input_chunks[0].x + input_chunks[0].width.saturating_sub(1);
-                f.set_cursor_position(layout::Position::new(cx.min(cx_max), input_chunks[0].y))
+                Self::draw_password(f, &config.password_popup, input, network)
             }
+            Self::Enterprise(enterprise) => Self::draw_enterprise(f, &config.eap_popup, enterprise),
         }
     }
+
+    fn draw_frame(f: &mut Frame, config: &PopupConfig, prompt: &str, ssid: &str) -> Rect {
+        let rect = Popups::rect(f, config);
+        let block = Block::bordered()
+            .border_style(Style::default().green().bold())
+            .border_type(BorderType::Thick);
+        let title = Line::from(vec![
+            Span::raw(prompt),
+            Span::styled(ssid, Style::new().bold()),
+        ])
+        .alignment(Alignment::Center);
+
+        f.render_widget(Paragraph::new(title).block(block), rect);
+        rect
+    }
+
+    fn draw_password(f: &mut Frame, config: &PopupConfig, input: &Input, network: &Network) {
+        let rect = Self::draw_frame(f, config, "Enter the password for ", &network.ssid);
+        let input_area = Rect::new(rect.x + 1, rect.y + 3, rect.width.saturating_sub(2), 1);
+
+        let input_chunks = Layout::horizontal([
+            Constraint::Min(0),    // Password input
+            Constraint::Length(4), // eye icon
+        ])
+        .split(input_area);
+
+        let (raw, icon) = if input.hidden {
+            ("*".repeat(input.value.chars().count()), " 󰈉  ")
+        } else {
+            (input.value.clone(), " 󰈈   ")
+        };
+        let password = scroll_tail(&raw, input_chunks[0].width);
+
+        f.render_widget(
+            Paragraph::new(password).style(Style::new().on_dark_gray()),
+            input_chunks[0],
+        );
+        f.render_widget(
+            Paragraph::new(icon).style(Style::new().green()),
+            input_chunks[1],
+        );
+        set_input_cursor(f, input_chunks[0], input.cx);
+    }
+
+    fn draw_enterprise(f: &mut Frame, config: &PopupConfig, enterprise: &Enterprise) {
+        let Enterprise {
+            network,
+            input,
+            username,
+            password,
+            method,
+            phase2,
+            active_field,
+        } = enterprise;
+        let rect = Self::draw_frame(f, config, "Enter credentials for ", &network.ssid);
+
+        let mut y_offset = rect.y + 3;
+        for field in EapFields::iterator() {
+            let field_area = Rect::new(rect.x + 1, y_offset, rect.width.saturating_sub(2), 1);
+            let is_active = field == active_field;
+
+            let field_chunks = if field.is_text() {
+                Layout::horizontal([
+                    Constraint::Length(10), // Input title
+                    Constraint::Fill(1),    // input
+                    Constraint::Length(4),  // eye icon
+                ])
+                .split(field_area)
+            } else {
+                Layout::horizontal([
+                    Constraint::Length(10), // Input title
+                    Constraint::Fill(1),    // selector
+                ])
+                .split(field_area)
+            };
+
+            let (label, raw) = match field {
+                EapFields::Username => (
+                    "Username:",
+                    if is_active {
+                        input.value.as_str()
+                    } else {
+                        username.as_str()
+                    },
+                ),
+                EapFields::Password => (
+                    "Password:",
+                    if is_active {
+                        input.value.as_str()
+                    } else {
+                        password.as_str()
+                    },
+                ),
+                EapFields::Method => (
+                    "Method:",
+                    match method {
+                        EapMethod::Peap => "PEAP",
+                        EapMethod::Ttls => "TTLS",
+                        _ => "Other",
+                    },
+                ),
+                EapFields::Phase2 => (
+                    "Phase 2:",
+                    match phase2 {
+                        Phase2::Mschapv2 => "MSCHAPv2",
+                        Phase2::Pap => "PAP",
+                        _ => "Other",
+                    },
+                ),
+            };
+
+            let mask = *field == EapFields::Password && (!is_active || input.hidden);
+            let display = if mask {
+                "*".repeat(raw.chars().count())
+            } else {
+                raw.to_string()
+            };
+            let value = scroll_tail(&display, field_chunks[1].width);
+
+            let label_style = if is_active {
+                Style::new().yellow().bold()
+            } else {
+                Style::new()
+            };
+            f.render_widget(Paragraph::new(label).style(label_style), field_chunks[0]);
+
+            let input_widget = if field.is_text() {
+                Paragraph::new(value).style(Style::new().on_dark_gray())
+            } else {
+                Paragraph::new(format!("◀ {:^10} ▶ ", value))
+                    .style(Style::new().green())
+                    .centered()
+            };
+            f.render_widget(input_widget, field_chunks[1]);
+
+            if field.is_text() {
+                let icon = if *field == EapFields::Password {
+                    if input.hidden { " 󰈉  " } else { " 󰈈   " }
+                } else {
+                    "     "
+                };
+                f.render_widget(
+                    Paragraph::new(icon).style(Style::new().green()),
+                    field_chunks[2],
+                );
+            }
+
+            if is_active && field.is_text() {
+                set_input_cursor(f, field_chunks[1], input.cx);
+            }
+
+            y_offset += 2;
+        }
+    }
+}
+
+/// Keeps the trailing characters visible when text exceeds the input box width.
+fn scroll_tail(value: &str, width: u16) -> String {
+    let offset = value
+        .chars()
+        .count()
+        .saturating_sub(width.saturating_sub(1) as usize);
+    if offset > 0 {
+        value.chars().skip(offset).collect()
+    } else {
+        value.to_string()
+    }
+}
+
+fn set_input_cursor(f: &mut Frame, area: Rect, cx: usize) {
+    let x = area.x + cx as u16;
+    let x_max = area.x + area.width.saturating_sub(1);
+    f.set_cursor_position(layout::Position::new(x.min(x_max), area.y));
 }
 
 #[derive(Deserialize, Serialize)]

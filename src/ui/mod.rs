@@ -29,6 +29,7 @@ pub struct Ui {
 
     // Popups
     pub password_popup: PopupConfig,
+    pub eap_popup: PopupConfig,
     pub toast: ToastConfig,
 }
 

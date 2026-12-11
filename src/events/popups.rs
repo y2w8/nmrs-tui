@@ -4,7 +4,7 @@ use nmrs::WifiSecurity;
 use crate::{
     action::{Action, ConnectRequest},
     app::{App, Focus},
-    ui::popup::Popups,
+    ui::popup::{EapFields, Popups},
 };
 
 pub fn handle(app: &mut App, key: KeyEvent) {
@@ -38,6 +38,56 @@ pub fn handle(app: &mut App, key: KeyEvent) {
             KeyCode::Esc => {
                 popup.close(&app.action, app.last_focus.clone());
             }
+            _ => {}
+        },
+
+        Popups::Enterprise(enterprise) => match key.code {
+            // Connect
+            KeyCode::Enter => {
+                if enterprise.active_field == EapFields::Phase2 {
+                    app.action.send(Action::Connect(Box::new(ConnectRequest {
+                        ssid: enterprise.network.ssid.clone(),
+                        interface: (!enterprise.network.device.is_empty())
+                            .then(|| enterprise.network.device.clone()),
+                        credentials: WifiSecurity::WpaEap {
+                            opts: enterprise.options(),
+                        },
+                    })));
+
+                    popup.close(&app.action, app.last_focus.clone());
+                } else {
+                    enterprise.next_field();
+                }
+            }
+
+            // Hide the password
+            KeyCode::Tab if enterprise.active_field == EapFields::Password => {
+                enterprise.input.hidden = !enterprise.input.hidden;
+            }
+            KeyCode::Char(to_insert) if enterprise.active_field.is_text() => {
+                enterprise.input.enter_char(to_insert);
+            }
+            KeyCode::Backspace if enterprise.active_field.is_text() => {
+                enterprise.input.delete_char();
+            }
+            KeyCode::Left => {
+                if enterprise.active_field.is_text() {
+                    enterprise.input.move_cursor_left();
+                } else {
+                    enterprise.toggle_option();
+                }
+            }
+            KeyCode::Right => {
+                if enterprise.active_field.is_text() {
+                    enterprise.input.move_cursor_right();
+                } else {
+                    enterprise.toggle_option();
+                }
+            }
+            KeyCode::Esc => match enterprise.active_field {
+                EapFields::Username => popup.close(&app.action, app.last_focus.clone()),
+                _ => enterprise.prev_field(),
+            },
             _ => {}
         },
     }
