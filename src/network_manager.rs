@@ -1,4 +1,3 @@
-use std::{cmp::Reverse, time::Duration};
 
 use nmrs::{
     AirplaneModeState, ConnectionError, Network, NetworkInfo, RadioState, SavedConnection,
@@ -53,8 +52,7 @@ impl NetworkManager {
     }
 
     pub async fn networks_list(&self) -> Result<(Vec<Network>, Vec<Network>), ConnectionError> {
-        let mut networks = self.nmrs.list_networks(None).await?;
-        networks.sort_by_key(|b| Reverse(b.strength));
+        let networks = self.nmrs.list_networks(None).await?;
         Ok(networks.into_iter().partition(|net| net.known))
     }
 

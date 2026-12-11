@@ -62,15 +62,6 @@ impl Tabs {
                     .items
                     .iter()
                     .map(|net| -> Row<'_> {
-                        let security = match net.security_features.preferred_connect_type() {
-                            ConnectType::Open => "Open",
-                            ConnectType::Psk => "WPA/WPA2",
-                            ConnectType::Sae => "WPA3",
-                            ConnectType::Eap => "Enterprise",
-                            ConnectType::Owe => "OWE",
-                            _ => "Unknown",
-                        };
-
                         let (strength, bars) = match net.strength {
                             Some(strength) => {
                                 let bars = match strength {
@@ -91,7 +82,7 @@ impl Tabs {
                             .iter()
                             .map(|c| match c.value {
                                 NetworkColumnKind::Name => Line::from(net.ssid.as_str()),
-                                NetworkColumnKind::Security => Line::from(security),
+                                NetworkColumnKind::Security => Line::from(security_label(net)),
                                 NetworkColumnKind::State => {
                                     Line::from(if net.is_active { "Connected" } else { "-" })
                                 }
@@ -115,17 +106,29 @@ impl Tabs {
                     &mut StatefulList<WifiDevice>,
                 ) = (&app.config.ui.devices, &mut app.devices);
 
-                let security: &str = app
-                    .network_manager
-                    .current_network_info
-                    .as_ref()
-                    .map(|info| info.security.as_str())
-                    .unwrap_or("-");
+                let all_nets = || {
+                    app.known_networks
+                        .items
+                        .iter()
+                        .chain(app.available_networks.items.iter())
+                };
 
                 let rows: Vec<Row> = list
                     .items
                     .iter()
                     .map(|dev| -> Row<'_> {
+                        let security = if dev.is_active {
+                            all_nets()
+                                .find(|net| net.is_active && net.device == dev.interface)
+                                .or_else(|| {
+                                    let ssid = dev.active_ssid.as_deref()?;
+                                    all_nets().find(|net| net.ssid == ssid)
+                                })
+                                .map(security_label)
+                                .unwrap_or("-")
+                        } else {
+                            "-"
+                        };
                         let cells: Vec<Line> = config
                             .header
                             .columns

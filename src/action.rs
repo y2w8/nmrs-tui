@@ -222,7 +222,7 @@ impl ActionHandler {
                 network_manager.networks_list(),
                 network_manager.get_devices()
             ) {
-                Ok(((known, available), devices)) => {
+                Ok(((mut known, mut available), mut devices)) => {
                     let current_network = network_manager.current_network().await;
                     let current_network_info = if let Some(network) = &current_network {
                         match network_manager.show_details(network).await {
@@ -236,6 +236,20 @@ impl ActionHandler {
                     } else {
                         None
                     };
+                    // Sort using strength then using alphabetical order
+                    known.sort_by(|a, b| {
+                        b.strength
+                            .cmp(&a.strength)
+                            .then_with(|| a.ssid.to_lowercase().cmp(&b.ssid.to_lowercase()))
+                    });
+                    available.sort_by(|a, b| {
+                        b.strength
+                            .cmp(&a.strength)
+                            .then_with(|| a.ssid.to_lowercase().cmp(&b.ssid.to_lowercase()))
+                    });
+
+                    // Sort alphabetical order
+                    devices.sort_by_key(|a| a.interface.to_lowercase());
                     Ok(NetworkScanResult {
                         known,
                         available,
