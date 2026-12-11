@@ -340,11 +340,21 @@ fn set_input_cursor(f: &mut Frame, area: Rect, cx: usize) {
 }
 
 #[derive(Deserialize, Serialize)]
+#[serde(default)]
 pub struct PopupConfig {
     pub width: u16,
     pub height: u16,
-    #[serde(default)]
     pub position: Position,
-    #[serde(default)]
     pub margin: Margin,
+}
+
+impl Default for PopupConfig {
+    fn default() -> Self {
+        Self {
+            width: 60,
+            height: 7,
+            position: Position::default(),
+            margin: Margin::default(),
+        }
+    }
 }

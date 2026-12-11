@@ -25,12 +25,31 @@ pub struct Toast {
 
 #[derive(Deserialize, Serialize)]
 pub struct ToastConfig {
+    #[serde(default = "default_normal")]
     normal: UrgencyConfig,
+    #[serde(default = "default_success")]
     success: UrgencyConfig,
+    #[serde(default = "default_warning")]
     warning: UrgencyConfig,
+    #[serde(default = "default_critical")]
     critical: UrgencyConfig,
+    #[serde(default)]
     position: Position,
+    #[serde(default)]
     margin: Margin,
+}
+
+fn default_normal() -> UrgencyConfig {
+    crate::config::Config::default().ui.toast.normal
+}
+fn default_success() -> UrgencyConfig {
+    crate::config::Config::default().ui.toast.success
+}
+fn default_warning() -> UrgencyConfig {
+    crate::config::Config::default().ui.toast.warning
+}
+fn default_critical() -> UrgencyConfig {
+    crate::config::Config::default().ui.toast.critical
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
