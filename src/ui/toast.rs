@@ -114,7 +114,7 @@ pub fn draw(f: &mut Frame, config: &ToastConfig, toasts: &[Toast]) {
 
     for (index, toast) in toasts.iter().enumerate() {
         let top_margin = config.margin.top + (index as u16 * 4);
-        if top_margin >= visible_height - 4 {
+        if top_margin >= visible_height.saturating_sub(4) {
             break;
         };
 
