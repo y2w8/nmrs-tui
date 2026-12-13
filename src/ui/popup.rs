@@ -1,5 +1,6 @@
 use std::slice::Iter;
 
+use anyhow::Ok;
 use nmrs::{EapMethod, EapOptions, Network, Phase2};
 use ratatui::{
     Frame,
@@ -153,7 +154,7 @@ impl Popups {
         area
     }
 
-    pub fn draw(&self, f: &mut Frame, config: &Ui) {
+    pub fn draw(&self, f: &mut Frame, config: &Ui) -> anyhow::Result<()> {
         match self {
             Self::Password(input, network) => {
                 Self::draw_password(f, &config.password_popup, input, network)
@@ -177,8 +178,20 @@ impl Popups {
         rect
     }
 
-    fn draw_password(f: &mut Frame, config: &PopupConfig, input: &Input, network: &Network) {
+    fn draw_password(
+        f: &mut Frame,
+        config: &PopupConfig,
+        input: &Input,
+        network: &Network,
+    ) -> anyhow::Result<()> {
         let rect = Self::draw_frame(f, config, "Enter the password for ", &network.ssid);
+        if rect.height < 5 || rect.width < 6 {
+            anyhow::bail!(
+                "Window is too small to display popup ({}x{})",
+                rect.width,
+                rect.height
+            );
+        }
         let input_area = Rect::new(rect.x + 1, rect.y + 3, rect.width.saturating_sub(2), 1);
 
         let input_chunks = Layout::horizontal([
@@ -203,9 +216,14 @@ impl Popups {
             input_chunks[1],
         );
         set_input_cursor(f, input_chunks[0], input.cx);
+        Ok(())
     }
 
-    fn draw_enterprise(f: &mut Frame, config: &PopupConfig, enterprise: &Enterprise) {
+    fn draw_enterprise(
+        f: &mut Frame,
+        config: &PopupConfig,
+        enterprise: &Enterprise,
+    ) -> anyhow::Result<()> {
         let Enterprise {
             network,
             input,
@@ -216,9 +234,24 @@ impl Popups {
             active_field,
         } = enterprise;
         let rect = Self::draw_frame(f, config, "Enter credentials for ", &network.ssid);
+        if rect.height < 5 || rect.width < 6 {
+            anyhow::bail!(
+                "Window is too small to display popup ({}x{})",
+                rect.width,
+                rect.height
+            );
+        }
 
         let mut y_offset = rect.y + 3;
+        let max_y = rect.y + rect.height.saturating_sub(1);
         for field in EapFields::iterator() {
+            if y_offset >= max_y {
+                anyhow::bail!(
+                    "Window is too small to display popup ({}x{})",
+                    rect.width,
+                    rect.height
+                );
+            }
             let field_area = Rect::new(rect.x + 1, y_offset, rect.width.saturating_sub(2), 1);
             let is_active = field == active_field;
 
@@ -314,6 +347,7 @@ impl Popups {
 
             y_offset += 2;
         }
+        Ok(())
     }
 }
 

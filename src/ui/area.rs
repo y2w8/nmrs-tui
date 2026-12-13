@@ -40,7 +40,7 @@ pub fn anchor_rect(
     width = width.min(area.width);
     height = height.min(area.height);
 
-    let x = match position {
+    let mut x = match position {
         Position::LeftTop | Position::LeftCenter | Position::LeftBottom => 0_u16
             .saturating_add(margin.left)
             .saturating_sub(margin.right),
@@ -57,7 +57,7 @@ pub fn anchor_rect(
             .saturating_sub(margin.right),
     };
 
-    let y = match position {
+    let mut y = match position {
         Position::LeftTop | Position::Top | Position::RightTop => 0_u16
             .saturating_add(margin.top)
             .saturating_sub(margin.bottom),
@@ -75,6 +75,9 @@ pub fn anchor_rect(
             .saturating_sub(margin.bottom),
     };
 
+    // Make sure that it does not pass the area width and height to prevent crash.
+    x = x.min(area.width.saturating_sub(width));
+    y = y.min(area.height.saturating_sub(height));
     Rect::new(x, y, width, height)
 }
 

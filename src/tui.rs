@@ -44,9 +44,16 @@ impl Tui {
         let mut tick_interval = time::interval(Duration::from_millis(50));
 
         while !app.should_quit {
+            let mut draw_err = None;
             self.terminal.draw(|f| {
-                Self::draw(f, app);
+                if let Err(e) = Self::draw(f, app) {
+                    draw_err = Some(e);
+                }
             })?;
+
+            if let Some(e) = draw_err {
+                return Err(e);
+            }
 
             tokio::select! {
                 maybe_event = reader.next() => {
@@ -72,7 +79,7 @@ impl Tui {
         Ok(())
     }
 
-    fn draw(f: &mut Frame, app: &mut App) {
+    fn draw(f: &mut Frame, app: &mut App) -> anyhow::Result<()> {
         let size = f.area();
         let layout = &app.config.ui.layout;
 
@@ -91,10 +98,11 @@ impl Tui {
         }
 
         if let Focus::Popup(popup) = &app.focus {
-            popup.draw(f, &app.config.ui);
+            popup.draw(f, &app.config.ui)?;
         }
 
         toast::draw(f, &app.config.ui.toast, &app.toasts);
+        Ok(())
     }
 
     pub fn restore_terminal(terminal: Option<&mut CrosstermBackend<io::Stdout>>) {
