@@ -23,14 +23,14 @@ use crate::{cli::Cli, config::Config};
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    logger::init()?;
+
     let cli = Cli::new();
     if cli.args.config {
         if let Err(e) = Config::create(&Config::default()) {
             error!("Failed to write config: {}", e);
         };
     } else {
-        // Initialize
-        logger::init()?;
         let config = match Config::load() {
             Ok(cfg) => cfg,
             Err(e) => {
