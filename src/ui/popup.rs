@@ -76,8 +76,7 @@ impl Enterprise {
         self.active_field = match self.active_field {
             EapFields::Username => {
                 self.username = self.input.value.clone();
-                self.input.set(self.password.clone());
-                self.input.hidden = true;
+                self.input.set(self.password.clone(), true);
                 EapFields::Password
             }
             EapFields::Password => {
@@ -96,13 +95,11 @@ impl Enterprise {
             EapFields::Username => return error!("There is no previous field"),
             EapFields::Password => {
                 self.password = self.input.value.clone();
-                self.input.set(self.username.clone());
-                self.input.hidden = false;
+                self.input.set(self.username.clone(), false);
                 EapFields::Username
             }
             EapFields::Method => {
-                self.input.set(self.password.clone());
-                self.input.hidden = true;
+                self.input.set(self.password.clone(), true);
                 EapFields::Password
             }
             EapFields::Phase2 => EapFields::Method,

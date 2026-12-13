@@ -52,7 +52,9 @@ impl Tui {
                 maybe_event = reader.next() => {
                     if let Some(Ok(Event::Key(key))) = maybe_event {
                         events::handle_events(app, key);
-                        trace!("Event: {:?}!", key);
+                        if !matches!(app.focus, Focus::Popup(_)) {
+                            trace!("Event: {:?}!", key);
+                        }
                     }
                 }
 

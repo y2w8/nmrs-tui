@@ -1,4 +1,6 @@
-#[derive(Debug, Clone)]
+use std::fmt::Debug;
+
+#[derive(Clone)]
 pub struct Input {
     /// Input value
     pub value: String,
@@ -6,6 +8,16 @@ pub struct Input {
     pub hidden: bool,
     /// Cursor postion x.
     pub cx: usize,
+}
+
+impl Debug for Input {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Input")
+            .field("value", &"[REDACTED]")
+            .field("hidden", &self.hidden)
+            .field("cx", &self.cx)
+            .finish()
+    }
 }
 
 impl Input {
@@ -17,9 +29,10 @@ impl Input {
         }
     }
 
-    pub fn set(&mut self, value: String) {
+    pub fn set(&mut self, value: String, hidden: bool) {
         self.cx = value.chars().count();
         self.value = value;
+        self.hidden = hidden;
     }
 
     pub fn move_cursor_left(&mut self) {
