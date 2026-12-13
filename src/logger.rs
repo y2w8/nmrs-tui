@@ -1,4 +1,4 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
 use log::{LevelFilter, logger};
 use simplelog::{CombinedLogger, ConfigBuilder, WriteLogger};
 use std::fs::File;
@@ -30,24 +30,30 @@ pub fn init() -> Result<()> {
         "error" => LevelFilter::Error,
         _ => return Ok(()), // logging disabled
     };
-    let log_path = get_log_path();
-    let log_file = File::create(&log_path).expect("Failed to create log file.");
+    let log_path = get_log_path()?;
+    let log_file = File::create(&log_path)
+        .with_context(|| format!("Failed to create log file {log_path:?}"))?;
     let config = ConfigBuilder::new()
         .set_location_level(LevelFilter::Off)
         .set_thread_level(LevelFilter::Off)
         .add_filter_allow_str("nmrs_tui")
         .build();
 
-    CombinedLogger::init(vec![WriteLogger::new(level, config, log_file)]).unwrap();
+    CombinedLogger::init(vec![WriteLogger::new(level, config, log_file)])?;
 
     info!("Logger initialized successfully at {:?}", log_path);
     Ok(())
 }
 
-pub fn get_log_path() -> PathBuf {
-    let base = dirs::cache_dir().unwrap_or_else(|| PathBuf::from(".")); // fallback to cwd
+pub fn get_log_path() -> Result<PathBuf> {
+    let dir = if let Some(cache_dir) = dirs::cache_dir() {
+        let dir = cache_dir.join("nmrs-tui");
+        fs::create_dir_all(&dir)
+            .with_context(|| format!("Failed to create log directory {dir:?}"))?;
+        dir
+    } else {
+        PathBuf::from(".") // fallback to cwd
+    };
 
-    let dir = base.join("nmrs-tui");
-    fs::create_dir_all(&dir).expect("Failed to create log dir");
-    dir.join("nmrs-tui.log")
+    Ok(dir.join("nmrs-tui.log"))
 }
