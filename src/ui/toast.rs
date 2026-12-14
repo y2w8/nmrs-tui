@@ -3,6 +3,7 @@ use std::{borrow::Cow, time::Duration};
 use ratatui::{
     Frame,
     layout::Alignment,
+    style::Style,
     text::Line,
     widgets::{Block, Paragraph},
 };
@@ -136,18 +137,12 @@ pub fn draw(f: &mut Frame, config: &ToastConfig, toasts: &[Toast]) {
         let urgency_config = config.urgency(toast.urgency);
 
         let title = Line::raw(toast.title.as_ref())
-            .style(urgency_config.title_style.format().unwrap_or_default())
+            .style(Style::try_from(&urgency_config.title_style).unwrap_or_default())
             .alignment(Alignment::Center);
         let msg = Line::raw(toast.msg.as_ref()).alignment(Alignment::Center);
 
         let block = Block::bordered()
-            .border_style(
-                urgency_config
-                    .border
-                    .style_normal
-                    .format()
-                    .unwrap_or_default(),
-            )
+            .border_style(Style::try_from(&urgency_config.border.style_normal).unwrap_or_default())
             .border_type(urgency_config.border.type_normal);
         f.render_widget(Paragraph::new(vec![title, msg]).block(block), area);
     }

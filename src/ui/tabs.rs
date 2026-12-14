@@ -225,16 +225,16 @@ pub fn draw<K>(
 
     let (border_style, border_type, header_style, row_style) = if is_active {
         (
-            config.border.style_active.format().unwrap_or_default(),
+            Style::try_from(&config.border.style_active).unwrap_or_default(),
             config.border.type_active,
-            config.header.style_active.format().unwrap_or_default(),
+            Style::try_from(&config.header.style_active).unwrap_or_default(),
             Style::new().on_dark_gray(),
         )
     } else {
         (
-            config.border.style_normal.format().unwrap_or_default(),
+            Style::try_from(&config.border.style_normal).unwrap_or_default(),
             config.border.type_normal,
-            config.header.style_normal.format().unwrap_or_default(),
+            Style::try_from(&config.header.style_normal).unwrap_or_default(),
             Style::new(),
         )
     };
@@ -243,13 +243,13 @@ pub fn draw<K>(
         .header
         .columns
         .iter()
-        .map(|c| (Line::from(c.title.clone()).centered(), c.constraint))
+        .map(|c| (Line::from(c.title.as_str()).centered(), c.constraint))
         .unzip();
     let table = Table::new(rows, constraints)
         .header(Row::new(columns).style(header_style).bottom_margin(1))
         .block(
             Block::bordered()
-                .title(config.title.clone())
+                .title(config.title.as_str())
                 .border_style(border_style)
                 .border_type(border_type),
         )
