@@ -33,7 +33,7 @@ pub struct App {
     pub action: ActionHandler,
     pub config: Config,
     pub network_manager: NetworkManager,
-    _monitor: nmrs::MonitorHandle,
+    monitor: tokio::task::JoinHandle<()>,
     pub should_quit: bool,
 
     // Data
@@ -56,7 +56,7 @@ impl App {
     pub async fn new(config: Config) -> Result<Self> {
         let action = ActionHandler::new();
         let network_manager = NetworkManager::new().await?;
-        let _monitor = network_manager
+        let monitor = network_manager
             .update_network_on_changes(action.sender())
             .await?;
 
@@ -70,7 +70,7 @@ impl App {
             action,
             config,
             network_manager,
-            _monitor,
+            monitor,
             should_quit: false,
 
             // Data
@@ -112,5 +112,11 @@ impl App {
 
     pub fn quit(&mut self) {
         self.should_quit = true;
+    }
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        self.monitor.abort();
     }
 }

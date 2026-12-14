@@ -6,8 +6,10 @@ use nmrs::{
 };
 use tokio::{
     sync::mpsc::UnboundedSender,
+    task::JoinHandle,
     time::{self, timeout},
 };
+use tokio_stream::StreamExt;
 
 use crate::action::Action;
 
@@ -48,11 +50,22 @@ impl NetworkManager {
     pub async fn update_network_on_changes(
         &self,
         tx: UnboundedSender<Action>,
-    ) -> NmResult<nmrs::MonitorHandle> {
-        self.nmrs
-            .monitor_network_changes(move || _ = tx.send(Action::Reload))
-            .await
-            .map_err(Box::new)
+    ) -> NmResult<JoinHandle<()>> {
+        let mut events = self.nmrs.network_events().await.map_err(Box::new)?;
+        let handle = tokio::spawn(async move {
+            while let Some(event) = events.next().await {
+                match event {
+                    Ok(ev) => {
+                        trace!("Network event: {ev:?}");
+                        if tx.send(Action::Reload).is_err() {
+                            break;
+                        }
+                    }
+                    Err(e) => warn!("Network event stream error: {e}"),
+                }
+            }
+        });
+        Ok(handle)
     }
 
     pub async fn networks_list(&self) -> NmResult<(Vec<Network>, Vec<Network>)> {
