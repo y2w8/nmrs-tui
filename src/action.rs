@@ -281,8 +281,8 @@ impl ActionHandler {
                 .await
             {
                 Ok(Ok(_)) => {
-                    _ = action_tx.send(Action::SetStatus(Status::None));
                     _ = action_tx.send(Action::Refresh);
+                    _ = action_tx.send(Action::SetStatus(Status::None));
 
                     _ = network_manager.check_connectivity().await; // Update connectivity info
                     match network_manager.connectivity_report().await {
@@ -324,10 +324,13 @@ impl ActionHandler {
                         ConnectionError::DhcpFailed => "Failed to get an IP address",
                         _ => "Connection failed!",
                     };
+
+                    _ = action_tx.send(Action::SetStatus(Status::None));
                     debug!("{msg}");
                     Action::toast_err(msg)
                 }
                 Err(_) => {
+                    _ = action_tx.send(Action::SetStatus(Status::None));
                     let msg = "Operation timed out!";
                     debug!("{msg}");
                     Action::toast_err(msg)
@@ -335,7 +338,6 @@ impl ActionHandler {
             };
 
             _ = action_tx.send(toast);
-            _ = action_tx.send(Action::SetStatus(Status::None));
         });
     }
 
@@ -382,7 +384,6 @@ impl ActionHandler {
                 Err(_) => Action::toast_err("Failed to update the saved connection!"),
             };
             _ = action_tx.send(toast);
-            _ = action_tx.send(Action::SetStatus(Status::None));
         });
     }
 
