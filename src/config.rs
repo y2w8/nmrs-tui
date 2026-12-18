@@ -4,6 +4,7 @@ use std::{
     path::PathBuf,
 };
 
+use anyhow::Context;
 use ron::{
     de,
     ser::{self, PrettyConfig},
@@ -26,52 +27,54 @@ fn default_ui() -> Ui {
 
 impl Default for Config {
     fn default() -> Self {
-        de::from_str(DEFAULT_CONFIG)
-            .map_err(|e| format!("Failed to parse default RON config: {e}"))
-            .unwrap()
+        de::from_str(DEFAULT_CONFIG).expect("Failed to parse default RON config!")
     }
 }
 
 impl Config {
-    fn get_path() -> Option<PathBuf> {
-        dirs::config_dir().map(|mut p| {
-            p.push("nmrs-tui/config.ron");
-            p
-        })
+    fn get_path() -> anyhow::Result<PathBuf> {
+        dirs::config_dir()
+            .map(|mut p| {
+                p.push("nmrs-tui/config.ron");
+                p
+            })
+            .context("Couldn't find config directory!")
     }
 
-    pub fn load() -> Result<Self, String> {
-        let Some(config_path) = Self::get_path().filter(|p| p.exists()) else {
+    pub fn load() -> anyhow::Result<Self> {
+        let config_path = Self::get_path()?;
+
+        if !config_path.exists() {
             debug!("Loading the default config");
             return Ok(Self::default());
         };
+
         debug!("Loading config from {config_path:?}");
-        let user_str = fs::read_to_string(&config_path)
-            .map_err(|e| format!("Failed to read config file: {e}"))?;
+        let user_str = fs::read_to_string(&config_path).context("Failed to read config file!")?;
         Self::from_ron(&user_str)
     }
 
-    pub fn from_ron(input: &str) -> Result<Self, String> {
-        de::from_str(input).map_err(|e| format!("Failed to parse RON config: {e}"))
+    pub fn from_ron(input: &str) -> anyhow::Result<Self> {
+        de::from_str(input).context("Failed to parse RON config!")
     }
 
-    pub fn create(&self) -> Result<(), String> {
-        let config_path = Self::get_path().ok_or("Cannot find config directory!")?;
+    pub fn create(&self) -> anyhow::Result<()> {
+        let config_path = Self::get_path()?;
 
         if let Some(parent) = config_path.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("Failed to create directory: {e}"))?;
+            fs::create_dir_all(parent).context("Failed to create directory!")?;
         }
 
         let mut config_file =
-            File::create(config_path).map_err(|e| format!("Failed to create/open file: {e}"))?;
+            File::create(config_path).context("Failed to create/open config file!")?;
 
         let pretty = PrettyConfig::new();
         let ron_string = ser::to_string_pretty(self, pretty)
-            .map_err(|e| format!("Failed to serialize config: {e}"))?;
+            .context("Failed to serialize config!")?;
 
         config_file
             .write_all(ron_string.as_bytes())
-            .map_err(|e| format!("Failed to write default config: {e}"))?;
+            .context("Failed to write default config!")?;
         Ok(())
     }
 }
@@ -98,13 +101,13 @@ mod tests {
 
     #[test]
     fn partial_user_config_merges_with_defaults() {
-        let partial = r#"
+        let partial = "
             Config(
                 ui: (
                     eap_popup: (width: 72, height: 15),
                 ),
             )
-        "#;
+        ";
         let parsed = Config::from_ron(partial).expect("partial config should parse");
         assert_eq!(parsed.ui.eap_popup.width, 72);
         assert_eq!(parsed.ui.eap_popup.height, 15);
