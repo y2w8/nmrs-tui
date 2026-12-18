@@ -236,19 +236,22 @@ impl ActionHandler {
                     } else {
                         None
                     };
-                    // Sort using strength then using alphabetical order
+                    // Sort first connected then strength then using alphabetical order
                     known.sort_by(|a, b| {
-                        b.strength
-                            .cmp(&a.strength)
+                        b.is_active
+                            .cmp(&a.is_active)
+                            .then_with(|| b.strength.cmp(&a.strength))
                             .then_with(|| a.ssid.to_lowercase().cmp(&b.ssid.to_lowercase()))
                     });
+
+                    // Sort first strength then using alphabetical order
                     available.sort_by(|a, b| {
                         b.strength
                             .cmp(&a.strength)
                             .then_with(|| a.ssid.to_lowercase().cmp(&b.ssid.to_lowercase()))
                     });
 
-                    // Sort alphabetical order
+                    // Sort in alphabetical order
                     devices.sort_by_key(|a| a.interface.to_lowercase());
                     Ok(NetworkScanResult {
                         known,
