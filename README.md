@@ -30,6 +30,19 @@ https://github.com/user-attachments/assets/6c76c8fd-067d-4a42-aa27-a5884fcc42a8
 - [**NetworkManager**](https://wiki.archlinux.org/title/NetworkManager) must be installed and running.
 - **Rust** if you are building from source.
 
+### Arch linux
+```sh
+yay install nmrs-tui-bin # prebuilt binary
+```
+
+```sh
+yay install nmrs-tui-bin # build from source
+```
+
+```sh
+yay install nmrs-tui-git # build from the latest commit on main branch
+```
+
 ### 📦 Cargo
 ```sh
 cargo install nmrs-tui
