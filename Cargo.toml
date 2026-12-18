@@ -10,7 +10,17 @@ rust-version = "1.96.0"
 readme = "README.md"
 keywords = ["networkmanager", "tui", "terminal", "tokio", "linux"]
 categories = ["command-line-utilities"]
-exclude = [".github/", ".gitignore", "./assets/", "./release.toml"]
+exclude = [
+    "/.github/",
+    "/.gitignore",
+    "/assets/",
+    "/scripts/",
+    "/AGENTS.md",
+    "/TODO.md",
+    "/cliff.toml",
+    "/justfile",
+    "/release.toml",
+]
 
 [dependencies]
 anyhow = "1.0.102"
