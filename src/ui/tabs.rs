@@ -239,6 +239,12 @@ pub fn draw<K>(
         )
     };
 
+    // Calculate total rows & current rows number
+    let (total_rows, row_number): (usize, usize) = {
+        let total = rows.len();
+        (total, state.selected().map_or(0, |i| (i + 1).min(total))) // Because selected used index 
+    };
+
     let (columns, constraints): (Vec<Line>, Vec<Constraint>) = config
         .header
         .columns
@@ -250,6 +256,7 @@ pub fn draw<K>(
         .block(
             Block::bordered()
                 .title(config.title.as_str())
+                .title(Line::from(format!(" [{row_number}/{total_rows}] ")).right_aligned())
                 .border_style(border_style)
                 .border_type(border_type),
         )
