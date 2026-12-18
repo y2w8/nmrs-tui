@@ -69,8 +69,8 @@ impl Config {
             File::create(config_path).context("Failed to create/open config file!")?;
 
         let pretty = PrettyConfig::new();
-        let ron_string = ser::to_string_pretty(self, pretty)
-            .context("Failed to serialize config!")?;
+        let ron_string =
+            ser::to_string_pretty(self, pretty).context("Failed to serialize config!")?;
 
         config_file
             .write_all(ron_string.as_bytes())

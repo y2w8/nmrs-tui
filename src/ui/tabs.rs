@@ -170,49 +170,6 @@ impl Tabs {
     }
 }
 
-#[derive(Deserialize, Serialize)]
-pub struct TableConfig<K> {
-    pub title: String,
-    pub header: Header<K>,
-    pub border: Border,
-    #[serde(default)]
-    pub margin: Margin,
-}
-
-#[derive(Deserialize, Serialize)]
-pub struct Header<K> {
-    pub columns: Vec<Column<K>>,
-    #[serde(default)]
-    pub style_normal: StyleConfig,
-    #[serde(default)]
-    pub style_active: StyleConfig,
-}
-
-#[derive(Deserialize, Serialize)]
-pub struct Column<K> {
-    pub title: String,
-    pub value: K,
-    pub constraint: Constraint,
-}
-
-#[derive(Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
-pub enum NetworkColumnKind {
-    Name,
-    Security,
-    State,
-    Signal,
-}
-
-#[derive(Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
-pub enum DeviceColumnKind {
-    Name,
-    Powered,
-    State,
-    Frequency,
-    Address,
-    Security,
-}
-
 pub fn draw<K>(
     f: &mut Frame,
     area: Rect,
@@ -264,4 +221,48 @@ pub fn draw<K>(
         .row_highlight_style(row_style);
 
     f.render_stateful_widget(table, area, state);
+}
+
+// Config
+#[derive(Deserialize, Serialize)]
+pub struct TableConfig<K> {
+    pub title: String,
+    pub header: Header<K>,
+    pub border: Border,
+    #[serde(default)]
+    pub margin: Margin,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct Header<K> {
+    pub columns: Vec<Column<K>>,
+    #[serde(default)]
+    pub style_normal: StyleConfig,
+    #[serde(default)]
+    pub style_active: StyleConfig,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct Column<K> {
+    pub title: String,
+    pub value: K,
+    pub constraint: Constraint,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+pub enum NetworkColumnKind {
+    Name,
+    Security,
+    State,
+    Signal,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+pub enum DeviceColumnKind {
+    Name,
+    Powered,
+    State,
+    Frequency,
+    Address,
+    Security,
 }
