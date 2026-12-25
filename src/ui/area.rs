@@ -19,7 +19,7 @@ pub enum Position {
     RightBottom,
 }
 
-#[derive(Default, Deserialize, Serialize)]
+#[derive(Default, Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Border {
     pub style_normal: StyleConfig,

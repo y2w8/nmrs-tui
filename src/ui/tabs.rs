@@ -59,13 +59,10 @@ impl Tabs {
             Self::KnownNetworks | Self::AvailableNetworks => {
                 let (config, list): (&TableConfig<NetworkColumnKind>, &mut StatefulList<Network>) =
                     match self {
-                        Self::KnownNetworks => {
-                            (&app.config.ui.known_networks, &mut app.known_networks)
+                        Self::KnownNetworks => (&app.theme.known_networks, &mut app.known_networks),
+                        Self::AvailableNetworks => {
+                            (&app.theme.available_networks, &mut app.available_networks)
                         }
-                        Self::AvailableNetworks => (
-                            &app.config.ui.available_networks,
-                            &mut app.available_networks,
-                        ),
                         Self::Devices => unreachable!(),
                     };
 
@@ -115,7 +112,7 @@ impl Tabs {
                 let (config, list): (
                     &TableConfig<DeviceColumnKind>,
                     &mut StatefulList<WifiDevice>,
-                ) = (&app.config.ui.devices, &mut app.devices);
+                ) = (&app.theme.devices, &mut app.devices);
 
                 let all_nets = || {
                     app.known_networks
@@ -224,7 +221,7 @@ pub fn draw<K>(
 }
 
 // Config
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct TableConfig<K> {
     pub title: String,
     pub header: Header<K>,
@@ -233,7 +230,7 @@ pub struct TableConfig<K> {
     pub margin: Margin,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct Header<K> {
     pub columns: Vec<Column<K>>,
     #[serde(default)]
@@ -242,14 +239,14 @@ pub struct Header<K> {
     pub style_active: StyleConfig,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct Column<K> {
     pub title: String,
     pub value: K,
     pub constraint: Constraint,
 }
 
-#[derive(Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash)]
 pub enum NetworkColumnKind {
     Name,
     Security,
@@ -257,7 +254,7 @@ pub enum NetworkColumnKind {
     Signal,
 }
 
-#[derive(Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash)]
 pub enum DeviceColumnKind {
     Name,
     Powered,

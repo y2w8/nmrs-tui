@@ -1,6 +1,5 @@
 use std::slice::Iter;
 
-use anyhow::Ok;
 use nmrs::{EapMethod, EapOptions, Network, Phase2};
 use ratatui::{
     Frame,
@@ -15,7 +14,7 @@ use crate::{
     action::{Action, ActionHandler},
     app::Focus,
     ui::{
-        Ui,
+        Theme,
         area::{self, Position},
         input::Input,
         margin::Margin,
@@ -154,12 +153,12 @@ impl Popups {
         area
     }
 
-    pub fn draw(&self, f: &mut Frame, config: &Ui) -> anyhow::Result<()> {
+    pub fn draw(&self, f: &mut Frame, theme: &Theme) -> anyhow::Result<()> {
         match self {
             Self::Password(input, network) => {
-                Self::draw_password(f, &config.password_popup, input, network)
+                Self::draw_password(f, &theme.password_popup, input, network)
             }
-            Self::Enterprise(enterprise) => Self::draw_enterprise(f, &config.eap_popup, enterprise),
+            Self::Enterprise(enterprise) => Self::draw_enterprise(f, &theme.eap_popup, enterprise),
         }
     }
 
@@ -370,7 +369,7 @@ fn set_input_cursor(f: &mut Frame, area: Rect, cx: usize) {
     f.set_cursor_position(layout::Position::new(x.min(x_max), area.y));
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub struct PopupConfig {
     pub width: u16,

@@ -4,7 +4,7 @@ use clap::{ArgAction, Parser};
 #[command(version, about, long_about = None)]
 pub struct Args {
     #[arg(short, long, action = ArgAction::SetTrue)]
-    /// generate config file.
+    /// generate default config file.
     pub config: bool,
 }
 

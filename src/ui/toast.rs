@@ -10,6 +10,7 @@ use ratatui::{
 use serde::{Deserialize, Serialize};
 
 use crate::ui::{
+    Theme,
     area::{Border, Position},
     margin::Margin,
     popup::{PopupConfig, Popups},
@@ -24,7 +25,7 @@ pub struct Toast {
     pub duration: Duration,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct ToastConfig {
     #[serde(default = "default_normal")]
     normal: UrgencyConfig,
@@ -41,16 +42,16 @@ pub struct ToastConfig {
 }
 
 fn default_normal() -> UrgencyConfig {
-    crate::config::Config::default().ui.toast.normal
+    Theme::cached_default().toast.normal.clone()
 }
 fn default_success() -> UrgencyConfig {
-    crate::config::Config::default().ui.toast.success
+    Theme::cached_default().toast.success.clone()
 }
 fn default_warning() -> UrgencyConfig {
-    crate::config::Config::default().ui.toast.warning
+    Theme::cached_default().toast.warning.clone()
 }
 fn default_critical() -> UrgencyConfig {
-    crate::config::Config::default().ui.toast.critical
+    Theme::cached_default().toast.critical.clone()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -62,7 +63,7 @@ pub enum Urgency {
     Critical,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct UrgencyConfig {
     default_title: String,
     title_style: StyleConfig,

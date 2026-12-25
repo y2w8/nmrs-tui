@@ -126,7 +126,7 @@ impl ActionHandler {
                 Action::ShowToast(box_data) => {
                     let toast_req = *box_data;
                     app.toasts.push(Toast::new(
-                        &app.config.ui.toast,
+                        &app.theme.toast,
                         toast_req.title,
                         toast_req.msg,
                         toast_req.urgency,

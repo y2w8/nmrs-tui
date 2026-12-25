@@ -5,7 +5,7 @@ use crate::{
     config::Config,
     network_manager::NetworkManager,
     timer::Timer,
-    ui::{list::StatefulList, popup::Popups, tabs::Tabs, toast::Toast},
+    ui::{Theme, list::StatefulList, popup::Popups, tabs::Tabs, toast::Toast},
 };
 use anyhow::Result;
 use nmrs::{Network, WifiDevice};
@@ -31,7 +31,9 @@ pub enum Selected {
 
 pub struct App {
     pub action: ActionHandler,
+    #[allow(dead_code)]
     pub config: Config,
+    pub theme: Theme,
     pub network_manager: NetworkManager,
     monitor: tokio::task::JoinHandle<()>,
     pub should_quit: bool,
@@ -53,7 +55,7 @@ pub struct App {
 }
 
 impl App {
-    pub async fn new(config: Config) -> Result<Self> {
+    pub async fn new(config: Config, theme: Theme) -> Result<Self> {
         let action = ActionHandler::new();
         let network_manager = NetworkManager::new().await?;
         let monitor = network_manager
@@ -69,6 +71,7 @@ impl App {
         Ok(Self {
             action,
             config,
+            theme,
             network_manager,
             monitor,
             should_quit: false,

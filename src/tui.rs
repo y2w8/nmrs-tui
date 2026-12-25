@@ -81,7 +81,7 @@ impl Tui {
 
     fn draw(f: &mut Frame, app: &mut App) -> anyhow::Result<()> {
         let size = f.area();
-        let layout = &app.config.ui.layout;
+        let layout = &app.theme.layout;
 
         let (panel_kinds, constraints): (Vec<PanelKind>, Vec<Constraint>) =
             layout.panels.iter().map(|p| (p.kind, p.constraint)).unzip();
@@ -98,10 +98,10 @@ impl Tui {
         }
 
         if let Focus::Popup(popup) = &app.focus {
-            popup.draw(f, &app.config.ui)?;
+            popup.draw(f, &app.theme)?;
         }
 
-        toast::draw(f, &app.config.ui.toast, &app.toasts);
+        toast::draw(f, &app.theme.toast, &app.toasts);
         Ok(())
     }
 
