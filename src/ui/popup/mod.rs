@@ -1,13 +1,12 @@
-pub mod password;
 pub mod enterprise;
+pub mod password;
 
 pub use enterprise::*;
-
 
 use nmrs::Network;
 use ratatui::{
     Frame,
-    layout::{self, Alignment, Rect},
+    layout::{Alignment, Rect},
     style::Style,
     text::{Line, Span},
     widgets::{self, Block, BorderType, Paragraph},
@@ -15,8 +14,13 @@ use ratatui::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    action::{Action, ActionHandler}, app::Focus, ui::{
-        Theme, area::{self, Position}, input::Input, margin::Margin,
+    action::{Action, ActionHandler},
+    app::Focus,
+    ui::{
+        Theme,
+        area::{self, Position},
+        input::Input,
+        margin::Margin,
     },
 };
 
@@ -25,7 +29,6 @@ pub enum Popups {
     Password(Input, Box<Network>),
     Enterprise(Box<Enterprise>),
 }
-
 
 impl Popups {
     pub fn open(self, action: &ActionHandler) {
@@ -50,11 +53,12 @@ impl Popups {
 
     pub fn draw(&self, f: &mut Frame, theme: &Theme) -> anyhow::Result<()> {
         match self {
-            Self::Password(input, network) => password::draw(f, &theme.password_popup, input, network),
+            Self::Password(input, network) => {
+                password::draw(f, &theme.password_popup, input, network)
+            }
             Self::Enterprise(enterprise) => enterprise::draw(f, &theme.eap_popup, enterprise),
         }
     }
-
 }
 
 pub fn draw_frame(f: &mut Frame, config: &PopupConfig, prompt: &str, ssid: &str) -> Rect {
@@ -70,25 +74,6 @@ pub fn draw_frame(f: &mut Frame, config: &PopupConfig, prompt: &str, ssid: &str)
 
     f.render_widget(Paragraph::new(title).block(block), rect);
     rect
-}
-
-/// Keeps the trailing characters visible when text exceeds the input box width.
-fn scroll_tail(value: &str, width: u16) -> String {
-    let offset = value
-        .chars()
-        .count()
-        .saturating_sub(width.saturating_sub(1) as usize);
-    if offset > 0 {
-        value.chars().skip(offset).collect()
-    } else {
-        value.to_string()
-    }
-}
-
-fn set_input_cursor(f: &mut Frame, area: Rect, cx: usize) {
-    let x = area.x + cx as u16;
-    let x_max = area.x + area.width.saturating_sub(1);
-    f.set_cursor_position(layout::Position::new(x.min(x_max), area.y));
 }
 
 #[derive(Clone, Deserialize, Serialize)]

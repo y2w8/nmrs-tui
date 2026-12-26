@@ -1,4 +1,3 @@
-use std::slice::Iter;
 use nmrs::{EapMethod, EapOptions, Network, Phase2};
 use ratatui::{
     Frame,
@@ -6,12 +5,12 @@ use ratatui::{
     style::Style,
     widgets::Paragraph,
 };
+use std::slice::Iter;
 
 use crate::ui::{
     input::Input,
     popup::{self, PopupConfig},
 };
-
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum EapFields {
@@ -118,11 +117,7 @@ impl Enterprise {
     }
 }
 
-pub fn draw(
-    f: &mut Frame,
-    config: &PopupConfig,
-    enterprise: &Enterprise,
-) -> anyhow::Result<()> {
+pub fn draw(f: &mut Frame, config: &PopupConfig, enterprise: &Enterprise) -> anyhow::Result<()> {
     let Enterprise {
         network,
         input,
@@ -210,7 +205,7 @@ pub fn draw(
         } else {
             raw.to_string()
         };
-        let value = popup::scroll_tail(&display, field_chunks[1].width);
+        let value = input.scroll_tail(Some(&display), field_chunks[1].width);
 
         let label_style = if is_active {
             Style::new().yellow().bold()
@@ -241,7 +236,7 @@ pub fn draw(
         }
 
         if is_active && field.is_text() {
-            popup::set_input_cursor(f, field_chunks[1], input.cx);
+            input.set_cursor(f, field_chunks[1]);
         }
 
         y_offset += 2;

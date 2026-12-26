@@ -1,5 +1,10 @@
 use std::fmt::Debug;
 
+use ratatui::{
+    Frame,
+    layout::{self, Rect},
+};
+
 #[derive(Clone)]
 pub struct Input {
     /// Input value
@@ -54,6 +59,26 @@ impl Input {
     pub fn clear(&mut self) {
         self.value.clear();
         self.cx = 0;
+    }
+
+    /// Keeps the trailing characters visible when text exceeds the input box width.
+    pub fn scroll_tail(&self, value: Option<&str>, width: u16) -> String {
+        let trailed_value = value.unwrap_or(self.value.as_str());
+        let offset = trailed_value
+            .chars()
+            .count()
+            .saturating_sub(width.saturating_sub(1) as usize);
+        if offset > 0 {
+            trailed_value.chars().skip(offset).collect()
+        } else {
+            trailed_value.to_string()
+        }
+    }
+
+    pub fn set_cursor(&self, f: &mut Frame, area: Rect) {
+        let x = area.x + self.cx as u16;
+        let x_max = area.x + area.width.saturating_sub(1);
+        f.set_cursor_position(layout::Position::new(x.min(x_max), area.y));
     }
 
     // Returns the byte index based on the character position.

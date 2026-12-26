@@ -38,7 +38,7 @@ pub fn draw(
     } else {
         (input.value.clone(), " 󰈈   ")
     };
-    let password = popup::scroll_tail(&raw, input_chunks[0].width);
+    let password = input.scroll_tail(Some(&raw), input_chunks[0].width);
 
     f.render_widget(
         Paragraph::new(password).style(Style::new().on_dark_gray()),
@@ -48,6 +48,6 @@ pub fn draw(
         Paragraph::new(icon).style(Style::new().green()),
         input_chunks[1],
     );
-    popup::set_input_cursor(f, input_chunks[0], input.cx);
+    input.set_cursor(f, input_chunks[0]);
     Ok(())
 }
